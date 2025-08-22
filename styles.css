@@ -1,0 +1,37 @@
+body{
+    margin: 0;
+    padding: 0;
+    background: black;
+    width: 100%;
+    text-align: center;
+}
+
+#gameBoard{
+    width: 75%;
+    height: 80vh;
+    position: absolute;
+    top: 10%;
+    left: 20%;
+    transform:translate (-50%, -50%);
+    border: 2px dotted white
+}
+
+#left{
+    width: 15%;
+    height: 80vh;
+    position: absolute;
+    top: 10%;
+    left: 5%;
+    color:white;
+    background-color: black;
+    border: 2px dotted white;
+    font-size: xx-large;
+}
+
+#lifeicon{
+    color:red
+}
+
+#pointicon{
+    color:yellow
+}

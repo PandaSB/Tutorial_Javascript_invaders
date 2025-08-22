@@ -1,0 +1,452 @@
+const world = document.querySelector("#gameBoard")
+const c = world.getContext('2d')
+const lifesElement = document.querySelector("#lifes")
+const pointsElement = document.querySelector("#points")
+const scoresElement = document.querySelector("#scores")
+
+
+world.width = world.clientWidth;
+world.height = world.clientHeight;
+
+
+
+Number.prototype.pad = function(size) {
+    var s = String(this);
+    while (s.length < (size || 2)) {s = "0" + s;}
+    return s;
+}
+
+
+var wait = (ms) => {
+    const start = Date.now();
+    let now = start;
+    while (now - start < ms) {
+      now = Date.now();
+    }
+}
+
+
+
+const readScores=()=>{
+
+
+    const scoresInStorage = localStorage.getItem('scores')
+    json =scoresInStorage ? JSON.parse(scoresInStorage) : [];
+    scores = json.values ? json.values : [];
+    let display = '' 
+ 
+    scores.forEach((value, index) => {
+        display += (value).pad(4)
+        display += '<br>'
+    })
+    scoresElement.innerHTML = display
+
+
+}
+
+const SaveScores=()=>{
+    scores.push (points);    
+    while  (scores.length > 5 ) {
+        scores.splice(0,1);
+    }     
+    json = '{"values":[';
+    scores.forEach ((value,index )=> {
+        if ( index > 0 ) {
+            json +=",";   
+        }
+        json += value; 
+    })
+    json += ']}'
+    localStorage.setItem('scores',json)
+    console.log ('SaveScores : ' + localStorage.getItem('scores'))
+}
+
+
+const AddPoint=()=>{
+    points ++ ; 
+    pointsElement.innerHTML = (points).pad(4)
+}
+
+const LostLife=()=>{
+    lifes -- ;
+    lifesElement.innerHTML = (lifes).pad(4)
+    if (lifes <= 0) {
+        alert ("Perdu !!!!") ;
+        SaveScores()
+        init(); 
+    }
+}
+
+
+
+const keys = {
+    ArrowLeft :{ pressed:false},
+    ArrowRight :{ pressed:false},
+}
+
+class Alien {
+    constructor({position}) {
+        this.velocity={x:5,y:0}
+        const image = new Image();
+        image.src = './ghost.png';
+        image.onload=()=> {
+            this.image = image;
+            this.width = 32;
+            this.height = 32;
+            this.position={
+                x:position.x,
+                y:position.y
+            }
+
+        }
+    }
+
+    draw (){
+        c.drawImage(this.image,
+        this.position.x, 
+        this.position.y, 
+        this.width, 
+        this.height
+        );      
+    }
+
+    update({velocity}){
+        if (this.image) {
+            this.position.x += velocity.x;
+            this.position.y += velocity.y;
+
+            if (this.position.y + this.height >= world.height) {
+                console.log ('You loose') ;
+            }
+            this.draw();  
+        }
+
+    }
+
+    shoot (alienMissiles) {
+        if (this.position) {
+            alienMissiles.push (new alienMissile({
+                position:{
+                    x:this.position.x,
+                    y:this.position.y
+                },
+                velocity :{
+                    x:0,
+                    y:3
+                }
+            }))
+        }
+    }
+}
+
+class Player {
+    constructor(){
+        this.width=32;
+        this.height=32
+        this.velocity = {
+            x:0,
+            y:0,
+        }
+    
+        const image= new Image();
+        image.src = './space.png';
+        image.onload=()=> {
+            this.image = image;
+            this.width = 48;
+            this.height = 48;
+            this.position= {
+                x:world.width/2 - this.width/2,
+                y:world.height - this.height - 10
+            }
+        }
+    }
+    draw() {
+        c.drawImage(this.image,
+            this.position.x,
+            this.position.y,
+            this.width,
+            this.height,
+        )
+    }
+
+    update() {
+        if (this.image) {
+            if (keys.ArrowLeft.pressed && this.position.x >=0) {
+                this.velocity.x = -5
+            }
+            else if (keys.ArrowRight.pressed && this.position.x  <= (world.width - this.width)) {
+                this.velocity.x = 5
+            }
+            else  {
+                this.velocity.x = 0
+            }
+            this.position.x += this.velocity.x;
+            this.draw();
+        }
+    }
+
+    shoot() {
+        missiles.push (new Missile({
+            position: {
+                x:this.position.x + this.width/2,
+                y:this.position.y
+            },
+        }))
+    }
+}
+
+class Missile {
+    constructor ({position}) {
+        this.position = position;
+        this.velocity = {x:0, y:-5};
+        this.width = 3;
+        this.height = 10;
+    }
+
+    draw(){
+        c.fillStyle='red';
+        c.fillRect(this.position.x, this.position.y, this.width, this.height)
+    }
+
+    update(){
+        this.position.y += this.velocity.y;
+        this.draw()
+    }
+}
+
+class Grid {
+    constructor(){
+        this.position= {x:0,y:0};
+        this.velocity=  {x:1,y:0};
+        this.invaders = [];
+        let row = Math.floor ((world.height /34) * (1/5));
+        const colums = Math.floor ((world.width / 34)*(2/5));
+        this.height = row*34;
+        this.width = colums*34;
+        for (let x=0;x<colums;x++) {
+            for (let y=0;y<row;y++) {
+                this.invaders.push (new Alien({
+                    position:{
+                        x:x*34,
+                        y:y*34
+                    }
+                }))
+            }
+        }
+    }
+    update() {
+        this.position.x += this.velocity.x;
+        this.position.y += this.velocity.y;
+
+        this.velocity.y = 0;
+        if (this.position.x + this.width >= world.width || this.position.x == 0 ) {
+            this.velocity.x = -this.velocity.x
+            this.velocity.y = 32;
+        }
+    }
+}   
+
+class alienMissile{
+    constructor ({position, velocity}) {
+        this.position = position;
+        this.velocity = velocity;
+        this.width = 5;
+        this.height = 10;
+    }
+
+    draw(){
+        c.fillStyle='yellow';
+        c.fillRect(this.position.x, this.position.y, this.width, this.height)
+    }
+
+    update(){
+        this.position.x += this.velocity.x
+        this.position.y += this.velocity.y;
+        this.draw()
+    }
+}
+
+
+class Particule {
+    constructor({position,velocity,radius,color}){
+        this.position = position
+        this.velocity = velocity
+        this.radius = radius
+        this.color = color 
+        this.opacity = 1
+
+    }
+
+    draw () {
+        c.save();
+        c.globalAlpha = this.opacity;                         
+        c.beginPath();
+        c.fillStyle=this.color;
+        c.arc(this.position.x,this.position.y, this.radius,0,Math.PI *2)
+        c.fill()
+        c.closePath()
+        c.restore();
+    }
+
+    update(){
+        this.position.x += this.velocity.x;
+        this.position.y += this.velocity.y;
+        if (this.opacity > 0) {
+            this.opacity -= 0.01;
+        }
+        this.draw();
+    }
+}
+
+let frames;
+let particules;
+let missiles;
+let alienmissiles;
+let grids;
+let player;
+let lifes;
+let points;
+let scores = [] ; 
+
+
+const init=()=> {
+    frames=0;
+    particules = [];
+    missiles = [];
+    alienmissiles = [];
+    grids = [new Grid()];
+    player= new Player(); 
+    lifes = 3;
+    points = 0;
+    keys.ArrowLeft.pressed = false ;
+    keys.ArrowRight.pressed = false ;
+    pointsElement.innerHTML = (points).pad(4)
+    lifesElement.innerHTML = (lifes).pad(4)
+    readScores();
+
+}
+init();
+               
+const animationLoop= ()=> {
+    requestAnimationFrame(animationLoop);
+    c.clearRect(0,0,world.width,world.height); 
+    player.update();
+    missiles.forEach((missile,index) => {
+        if (missile.position.y + missile.height <=0) {
+            missiles.splice(index,1)
+        }
+        else {
+            missile.update();
+        }
+    })
+
+        alienmissiles.forEach((alienmissile,index) => {
+        if (alienmissile.position.y + alienmissile.height >= world.height) {
+            alienmissiles.splice(index,1)
+        }
+        else {
+            alienmissile.update();
+        }
+        if(alienmissile.position.y + alienmissile.height >= player.position.y  && 
+            alienmissile.position.y  <= player.position.y +player.height  && 
+            alienmissile.position.x  >= player.position.x  && 
+            alienmissile.position.x + alienmissile.width <= player.position.x + player.width){
+                alienmissiles.splice(index,1)
+                for (let i=0 ; i < 22 ; i++) {
+                    particules.push(new Particule ({
+                        position:{
+                            x:player.position.x + player.width/2,   
+                            y:player.position.y + player.width/2
+                        },
+                        velocity:{x:(Math.random()-0.5)*2,y:(Math.random()-0.5)*2},
+                        radius:Math.random()*5+1,
+                        color:'white'
+
+                    }))
+                }
+                LostLife()
+            }
+
+    })
+
+    grids.forEach((grid, indexGrid) => {
+        grid.update()
+        if (frames %50 === 0 && grid.invaders.length > 0) {
+            grid.invaders[Math.floor(Math.random()*(grid.invaders.length))].shoot(alienmissiles)
+        }
+       grid.invaders.forEach((invader,indexI) => {
+            invader.update({velocity:grid.velocity});
+            // Check missiles 
+            missiles.forEach ((missile, indexM) => {
+                if (missile.position.y <= invader.position.y + invader.height &&
+                    missile.position.y > invader.position.y && 
+                    missile.position.x + missile.width >= invader.position.x && 
+                    missile.position.x - missile.width <= invader.position.x + invader.width){
+                    for (let i=0 ; i < 12 ; i++) {
+                        particules.push(new Particule ({
+                            position:{
+                                x:invader.position.x + invader.width/2,   
+                                y:invader.position.y + invader.width/2
+                            },
+                            velocity:{x:(Math.random()-0.5)*2,y:(Math.random()-0.5)*2},
+                            radius:Math.random()*5+1,
+                            color:'red'
+
+                        }))
+                    }
+
+                    grid.invaders.splice(indexI,1) ;
+                    missiles.splice(indexM,1)
+                    AddPoint()
+                    if (grid.invaders.length === 0 && grids.length == 1) {
+                        grids.splice(indexGrid,1);
+                        grids.push(new Grid())
+                    }
+
+                }
+                
+            })
+        })
+    })
+
+    particules.forEach ( (particule,index)=> {
+        if (particule.opacity <= 0) {
+            particules.splice(index,1)
+        } else {
+            particule.update();
+        }
+    })
+
+    frames++;
+}
+animationLoop()
+
+
+
+addEventListener('keydown', ({key}) => {
+    switch(key) {
+    case 'ArrowLeft':
+        keys.ArrowLeft.pressed = true;
+        break ; 
+    case 'ArrowRight':
+        keys.ArrowRight.pressed = true;
+        break;
+
+
+    }    
+})
+
+addEventListener('keyup', ({key}) => {
+    switch(key) {
+    case 'ArrowLeft':
+        keys.ArrowLeft.pressed = false;
+        break ; 
+    case 'ArrowRight':
+        keys.ArrowRight.pressed = false;
+        break;
+    case ' ':
+        player.shoot();
+        break;
+    }    
+})
+
