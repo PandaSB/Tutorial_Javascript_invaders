@@ -116,7 +116,8 @@ class Alien {
             this.position.y += velocity.y;
 
             if (this.position.y + this.height >= world.height) {
-                console.log ('You loose') ;
+                LostLife()
+
             }
             this.draw();  
         }
